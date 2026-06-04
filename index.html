@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🎡 Rrota e Fatit</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#0d1228; --panel:#161d38; --line:#2a3358; --txt:#eef2ff; --soft:#9aa6cc;
+    --accent:#f59e0b; --accent-d:#d97c06; --green:#22c55e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Poppins',system-ui,sans-serif;color:var(--txt);min-height:100vh;
+       background:radial-gradient(60rem 40rem at 50% -10%,#2b2150,transparent 60%),var(--bg);
+       display:flex;align-items:center;justify-content:center;padding:20px;}
+  h1{font-size:1.7rem;font-weight:800;text-align:center;margin-bottom:18px;}
+
+  .app{display:grid;grid-template-columns:auto 280px;gap:26px;align-items:start;}
+
+  /* rrota */
+  .wheelwrap{position:relative;display:flex;flex-direction:column;align-items:center;}
+  .pointer{position:absolute;top:-6px;left:50%;transform:translateX(-50%);z-index:5;
+           width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent;
+           border-top:30px solid var(--accent);filter:drop-shadow(0 3px 4px rgba(0,0,0,.4));}
+  canvas{border-radius:50%;box-shadow:0 0 0 10px #1f2747, 0 25px 60px -15px rgba(245,158,11,.35);background:#1f2747;}
+  .spinBtn{margin-top:18px;padding:14px 40px;border:none;border-radius:50px;cursor:pointer;
+           font-family:'Poppins';font-size:1.15rem;font-weight:800;color:#3a2400;
+           background:linear-gradient(135deg,#ffc24d,var(--accent-d));box-shadow:0 12px 26px -8px var(--accent-d);transition:.12s;}
+  .spinBtn:hover:not(:disabled){transform:translateY(-2px);}
+  .spinBtn:active:not(:disabled){transform:scale(.96);}
+  .spinBtn:disabled{opacity:.5;cursor:not-allowed;}
+  .winner{margin-top:14px;font-size:1.25rem;font-weight:800;color:var(--green);min-height:30px;text-align:center;}
+
+  /* paneli i listës */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;}
+  .panel h2{font-size:1rem;margin-bottom:12px;}
+  .addrow{display:flex;gap:8px;margin-bottom:14px;}
+  .addrow input{flex:1;min-width:0;padding:11px 13px;border:2px solid var(--line);border-radius:12px;background:#0e1428;color:var(--txt);font-family:'Poppins';font-weight:600;outline:none;}
+  .addrow input:focus{border-color:var(--accent);}
+  .addrow button{padding:0 16px;border:none;border-radius:12px;background:var(--accent);color:#3a2400;font-weight:800;font-size:1.3rem;cursor:pointer;}
+  .list{display:flex;flex-direction:column;gap:7px;max-height:300px;overflow-y:auto;}
+  .item{display:flex;align-items:center;gap:8px;background:#0e1428;border:1px solid var(--line);border-radius:11px;padding:8px 10px;}
+  .item .dot{width:14px;height:14px;border-radius:50%;flex-shrink:0;}
+  .item .nm{flex:1;font-weight:600;font-size:.92rem;word-break:break-word;}
+  .item .del{background:none;border:none;color:var(--soft);cursor:pointer;font-size:1.1rem;line-height:1;}
+  .item .del:hover{color:#f87171;}
+  .tools{display:flex;gap:8px;margin-top:12px;}
+  .tools button{flex:1;padding:9px;border:1px solid var(--line);border-radius:11px;background:#0e1428;color:var(--soft);font-family:'Poppins';font-weight:600;font-size:.82rem;cursor:pointer;}
+  .tools button:hover{color:var(--txt);border-color:var(--accent);}
+  .empty{color:var(--soft);font-size:.85rem;text-align:center;padding:16px;}
+
+  .confetti{position:fixed;top:-20px;z-index:50;pointer-events:none;font-size:1.2rem;animation:fall linear forwards;}
+  @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9;}}
+
+  @media(max-width:720px){
+    .app{grid-template-columns:1fr;}
+    .panel{order:2;width:min(92vw,360px);}
+  }
+</style>
+</head>
+<body>
+  <div>
+    <h1>🎡 Rrota e Fatit</h1>
+    <div class="app">
+      <div class="wheelwrap">
+        <div class="pointer"></div>
+        <canvas id="wheel" width="380" height="380"></canvas>
+        <button class="spinBtn" id="spinBtn">RROTULLO! 🎯</button>
+        <div class="winner" id="winner"></div>
+      </div>
+
+      <div class="panel">
+        <h2>📝 Lista</h2>
+        <div class="addrow">
+          <input id="newItem" placeholder="Shto emër/çmim..." maxlength="24" />
+          <button id="addBtn">+</button>
+        </div>
+        <div class="list" id="list"></div>
+        <div class="tools">
+          <button id="shuffleBtn">🔀 Përziej</button>
+          <button id="clearBtn">🗑️ Pastro</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const COLORS = ["#ef4444","#f59e0b","#eab308","#22c55e","#14b8a6","#3b82f6","#8b5cf6","#ec4899","#f97316","#06b6d4"];
+  let items = ["Pica 🍕","Akullore 🍦","Çokollatë 🍫","Lojë 🎮","Film 🎬","Asgjë 😜"];
+  let rot = 0;          // rrotullimi aktual (radian)
+  let spinning = false;
+
+  const canvas = document.getElementById("wheel");
+  const ctx = canvas.getContext("2d");
+  const size = canvas.width, cx = size/2, cy = size/2, radius = size/2 - 8;
+
+  function draw(){
+    const n = items.length;
+    ctx.clearRect(0,0,size,size);
+    if(n === 0){
+      ctx.fillStyle = "#2a3358";
+      ctx.beginPath(); ctx.arc(cx,cy,radius,0,2*Math.PI); ctx.fill();
+      ctx.fillStyle = "#9aa6cc"; ctx.font = "bold 16px Poppins"; ctx.textAlign = "center";
+      ctx.fillText("Shto emra →", cx, cy);
+      return;
+    }
+    const seg = 2*Math.PI/n;
+    const fontSize = n > 14 ? 11 : n > 9 ? 13 : 15;
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(rot);
+    for(let i=0;i<n;i++){
+      const start = i*seg;
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.arc(0,0,radius,start,start+seg);
+      ctx.closePath();
+      ctx.fillStyle = COLORS[i % COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.15)"; ctx.lineWidth = 2; ctx.stroke();
+      // teksti
+      ctx.save();
+      ctx.rotate(start + seg/2);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fff";
+      ctx.font = `bold ${fontSize}px Poppins, sans-serif`;
+      let label = items[i];
+      if(label.length > 14) label = label.slice(0,13) + "…";
+      ctx.fillText(label, radius - 14, fontSize/3);
+      ctx.restore();
+    }
+    ctx.restore();
+    // qendra
+    ctx.beginPath(); ctx.arc(cx,cy,24,0,2*Math.PI);
+    ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = "#f59e0b"; ctx.font = "16px Poppins"; ctx.textAlign = "center";
+    ctx.fillText("🎯", cx, cy + 6);
+  }
+
+  const easeOut = p => 1 - Math.pow(1 - p, 3);
+
+  function spin(){
+    const n = items.length;
+    if(spinning || n < 2) { if(n<2) flashNeed(); return; }
+    spinning = true;
+    document.getElementById("spinBtn").disabled = true;
+    document.getElementById("winner").textContent = "";
+
+    const start = rot;
+    const turns = 5 + Math.random()*3;                 // 5–8 rrotullime
+    const target = start + turns*2*Math.PI + Math.random()*2*Math.PI;
+    const dur = 4500;
+    const t0 = performance.now();
+
+    function frame(now){
+      const p = Math.min((now - t0)/dur, 1);
+      rot = start + (target - start)*easeOut(p);
+      draw();
+      if(p < 1){ requestAnimationFrame(frame); }
+      else { rot = target % (2*Math.PI); spinning = false;
+             document.getElementById("spinBtn").disabled = false; announce(); }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function announce(){
+    const n = items.length, seg = 2*Math.PI/n;
+    // shigjeta është lart (1.5π); gjej segmentin nën të
+    const base = ((1.5*Math.PI - rot) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI);
+    const idx = Math.floor(base / seg) % n;
+    const win = items[idx];
+    const w = document.getElementById("winner");
+    w.textContent = "🎉 " + win;
+    confetti();
+  }
+
+  function flashNeed(){
+    const w = document.getElementById("winner");
+    w.style.color = "#f87171";
+    w.textContent = "Shto të paktën 2 gjëra!";
+    setTimeout(() => { w.style.color = ""; if(w.textContent.includes("Shto")) w.textContent = ""; }, 2000);
+  }
+
+  function confetti(){
+    const em = ["🎉","🎊","⭐","✨","🥳"];
+    for(let i=0;i<24;i++){
+      const c = document.createElement("div");
+      c.className = "confetti"; c.textContent = em[i % em.length];
+      c.style.left = ((i*41 + 7) % 100) + "%";
+      c.style.animationDuration = (2 + (i%4)*0.6) + "s";
+      c.style.animationDelay = (i*0.04) + "s";
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 5200);
+    }
+  }
+
+  /* lista */
+  function renderList(){
+    const el = document.getElementById("list");
+    if(items.length === 0){ el.innerHTML = `<div class="empty">Lista është bosh.</div>`; draw(); return; }
+    el.innerHTML = items.map((it,i) =>
+      `<div class="item"><span class="dot" style="background:${COLORS[i % COLORS.length]}"></span>
+        <span class="nm">${escapeHtml(it)}</span>
+        <button class="del" onclick="removeItem(${i})">✕</button></div>`
+    ).join("");
+    draw();
+  }
+  function escapeHtml(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  function addItem(){
+    const inp = document.getElementById("newItem");
+    const v = inp.value.trim();
+    if(!v) return;
+    items.push(v); inp.value = ""; inp.focus(); renderList();
+  }
+  function removeItem(i){ items.splice(i,1); renderList(); }
+  function shuffle(){ for(let i=items.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [items[i],items[j]]=[items[j],items[i]]; } renderList(); }
+  function clearAll(){ if(items.length && confirm("Të fshihen të gjitha?")){ items = []; renderList(); document.getElementById("winner").textContent=""; } }
+  window.removeItem = removeItem;
+
+  document.getElementById("spinBtn").addEventListener("click", spin);
+  document.getElementById("addBtn").addEventListener("click", addItem);
+  document.getElementById("newItem").addEventListener("keydown", e => { if(e.key==="Enter") addItem(); });
+  document.getElementById("shuffleBtn").addEventListener("click", shuffle);
+  document.getElementById("clearBtn").addEventListener("click", clearAll);
+  canvas.addEventListener("click", spin);
+
+  renderList();
+</script>
+</body>
+</html>
